@@ -330,28 +330,6 @@ class MultisetMulticomposition(ClonableList):
             result[(L, R)] += 1
 
         return dict(result)
-#    def coproduct(self):
-#        r"""
-#        Return the deconcatenation coproduct.
-
-#        Every cut is standardized independently. Contributions from
-#        different cuts giving the same tensor pair are added.
-#        """
-#        result = {}
-
-#        for i in range(len(self) + 1):
-#            left = MultisetMulticompositions()(
-#                self[:i]
-#            ).standardize()
-
-#            right = MultisetMulticompositions()(
-#                self[i:]
-#            ).standardize()
-
-#            key = (left, right)
-#            result[key] = result.get(key, 0) + 1
-
-#        return result
 
 class MultisetMulticompositions_all(UniqueRepresentation, Parent):
     """
@@ -597,6 +575,95 @@ class MultisetTableau(ClonableList):
         """Return the multiplicity of each integer in the entries."""
         from collections import Counter
         return dict(Counter(a for row in self for B in row for a in B))
+
+    def RSK_inverse(self, Q):
+        r"""
+        Return the multiset multicomposition obtained by inverse RSK.
+
+        INPUT:
+
+        - ``Q`` -- a standard tableau (either a Sage StandardTableau
+          or a tuple of tuples representing its rows).
+
+        The tableau ``self`` is the insertion tableau P. The standard
+        tableau Q records the order in which the blocks were inserted.
+
+        OUTPUT:
+
+        A MultisetMulticomposition obtained by reverse row insertion.
+
+        EXAMPLES::
+
+            sage: MM = MultisetMulticompositions()
+            sage: x = MM([(2,), (1,)])
+            sage: P, Q = x.RSK()
+            sage: MultisetTableaux()(P).RSK_inverse(Q) == x
+            True
+
+            sage: x = MM([(1,), (1,)])
+            sage: P, Q = x.RSK()
+            sage: MultisetTableaux()(P).RSK_inverse(Q) == x
+            True
+
+            sage: x = MM([(1,2,2), (2,)])
+            sage: P, Q = x.RSK()
+            sage: MultisetTableaux()(P).RSK_inverse(Q) == x
+            True
+
+        """
+        # Convert Q to a mutable list of lists. This works both for
+        # Sage StandardTableau elements and tuples of tuples.
+        Q = [list(row) for row in Q]
+
+        # Make a mutable copy of the insertion tableau.
+        P = [[tuple(block) for block in row] for row in self]
+
+        n = sum(len(row) for row in Q)
+        word = [None] * n
+
+        # Process the entries of Q in decreasing order.
+        for i in range(n, 0, -1):
+
+            # Find the cell containing i.
+            found = False
+            for r, row in enumerate(Q):
+                for c, entry in enumerate(row):
+                    if entry == i:
+                        found = True
+                        break
+                if found:
+                    break
+
+            if not found:
+                raise ValueError("Q must be a standard tableau")
+
+            # Remove the corresponding entry from P and Q.
+            x = P[r].pop(c)
+            Q[r].pop(c)
+
+            # Reverse bump through the rows above.
+            for k in range(r - 1, -1, -1):
+
+                # Find the rightmost entry strictly smaller than x.
+                j = len(P[k]) - 1
+                while j >= 0 and not (P[k][j] < x):
+                    j -= 1
+
+                if j < 0:
+                    raise ValueError("P and Q are not a valid RSK pair")
+
+                # Reverse the bump.
+                P[k][j], x = x, P[k][j]
+
+            # The block x was the i-th block of the original word.
+            word[i - 1] = x
+
+            # Remove an empty row, if necessary.
+            if not P[r]:
+                P.pop(r)
+                Q.pop(r)
+
+        return MultisetMulticompositions()(word)
 
 
 class MultisetTableaux_all(UniqueRepresentation, Parent):

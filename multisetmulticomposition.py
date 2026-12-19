@@ -217,10 +217,7 @@ class MultisetMulticomposition(ClonableList):
         r"""
         Return the RSK pair obtained by row-inserting the blocks.
 
-        Each block is regarded as a single letter.  The alphabet of
-        blocks is ordered by length-lexicographic order: ``B < C`` if
-        ``len(B) < len(C)``, or if they have the same length and
-        ``B`` is lexicographically smaller than ``C``.
+        Each block is regarded as a single letter.
 
         Ordinary row insertion is used, bumping the first entry in a
         row that is strictly larger than the incoming block.  Thus
@@ -245,43 +242,10 @@ class MultisetMulticomposition(ClonableList):
             ((((1,),), ((2,),)), ((1,), (2,)))
             sage: MM([(1,), (1,)]).RSK()
             ((((1,), (1,)),), ((1, 2),))
+            sage: MM([(1,2,2), (2,)]).RSK()
+            ((((1, 2, 2), (2,)),), ((1, 2),))
 
         """
-        P = []
-        Q = []
-
-        for i, block in enumerate(self, start=1):
-            x = tuple(block)
-            x_key = (len(x), x)
-            row = 0
-
-            # Insert x into the first row, bumping the first entry
-            # strictly greater than x.  Continue with the bumped
-            # entry in the next row.
-            while True:
-                if row == len(P):
-                    P.append([x])
-                    Q.append([i])
-                    break
-
-                j = 0
-                while (j < len(P[row])
-                       and not (x_key < (len(P[row][j]), P[row][j]))):
-                    j += 1
-
-                if j == len(P[row]):
-                    P[row].append(x)
-                    Q[row].append(i)
-                    break
-
-                P[row][j], x = x, P[row][j]
-                x_key = (len(x), x)
-                row += 1
-
-        return (tuple(tuple(row) for row in P),
-                tuple(tuple(row) for row in Q))
-
-    def RSK(self):
         P = []
         Q = []
 
@@ -387,28 +351,6 @@ class MultisetMulticomposition(ClonableList):
             result[(L, R)] += 1
 
         return dict(result)
-#    def coproduct(self):
-#        r"""
-#        Return the deconcatenation coproduct.
-
-#        Every cut is standardized independently. Contributions from
-#        different cuts giving the same tensor pair are added.
-#        """
-#        result = {}
-
-#        for i in range(len(self) + 1):
-#            left = MultisetMulticompositions()(
-#                self[:i]
-#            ).standardize()
-
-#            right = MultisetMulticompositions()(
-#                self[i:]
-#            ).standardize()
-
-#            key = (left, right)
-#            result[key] = result.get(key, 0) + 1
-
-#        return result
 
 class MultisetMulticompositions_all(UniqueRepresentation, Parent):
     """
