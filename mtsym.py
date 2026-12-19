@@ -92,6 +92,99 @@ def _star_mobius_values(P):
         )
     return mu
 
+def _tableau_join(T):
+    r"""
+    Return all tableaux obtained by joining one pair of adjacent cells.
+
+    The initial experimental rule is to join horizontally adjacent
+    cells A, B in a row when max(A) < min(B).
+
+    A merge is retained only if the resulting object is a valid
+    MultisetTableau.
+
+    This function is deliberately isolated so that the combinatorial
+    merging rule can be changed independently of the Hopf algebra.
+    """
+    MT = MultisetTableaux()
+    T = MT(T)
+    result = set()
+
+    for i, row in enumerate(T):
+        for j in range(len(row) - 1):
+            A = row[j]
+            B = row[j + 1]
+
+            if max(A) < min(B):
+                merged = tuple(sorted(A + B))
+
+                rows = [list(r) for r in T]
+                rows[i] = (
+                    rows[i][:j] + [merged] + rows[i][j+2:]
+                )
+
+                try:
+                    S = MT(rows)
+                except (ValueError, TypeError):
+                    continue
+
+                result.add(S)
+
+    return tuple(result)
+
+
+def _tableau_coarsenings(T):
+    r"""
+    Return all tableaux obtainable from T by repeated valid joins,
+    including T itself.
+    """
+    T = MultisetTableaux()(T)
+    seen = {T}
+    stack = [T]
+
+    while stack:
+        S = stack.pop()
+        for U in _tableau_join(S):
+            if U not in seen:
+                seen.add(U)
+                stack.append(U)
+
+    return tuple(seen)
+
+
+def _tableau_mobius_values(T):
+    r"""
+    Return the Möbius function of the tableau joining order.
+
+    The output is a dictionary {S: mu(T,S)} over all tableaux
+    obtainable from T by repeated valid joins.
+    """
+    T = MultisetTableaux()(T)
+    interval = _tableau_coarsenings(T)
+
+    upper = {
+        S: set(_tableau_coarsenings(S))
+        for S in interval
+    }
+
+    # Process tableaux in decreasing order of their number of cells.
+    ordered = sorted(
+        interval,
+        key=lambda S: -S.number_of_cells()
+    )
+
+    mu = {T: ZZ.one()}
+
+    for S in ordered:
+        if S == T:
+            continue
+
+        mu[S] = -sum(
+            mu[U]
+            for U in interval
+            if U != S and S in upper[U]
+        )
+
+    return mu
 
 class MultisetTableauxFunctions(UniqueRepresentation, Parent):
     r"""The graded connected Hopf algebra of multiset tableaux.
@@ -120,7 +213,7 @@ class MultisetTableauxFunctions(UniqueRepresentation, Parent):
     def a_realization(self):
         return self.F()
 
-    _shorthands = ('F',)
+    _shorthands = ('F', 'M')
 
     class Bases(Category_realization_of_parent):
         def super_categories(self):
@@ -342,4 +435,104 @@ class MultisetTableauxFunctions(UniqueRepresentation, Parent):
                 M = F._algebra._ambient.M()
                 return M.sum(c*F._M_element_from_F(T) for (T, c) in self)
 
+    class Monomial(Basis):
+
+        _prefix = "M"
+        _basis_name = "Monomial"
+
+        def _F_to_M_on_basis(self, T):
+            r"""
+            Convert F[T] to the monomial basis.
+            """
+            return self.sum_of_terms(
+                (S, self.base_ring().one())
+                for S in _tableau_coarsenings(T)
+            )
+
+        def _M_to_F_on_basis(self, T):
+            r"""
+            Convert M[T] to the fundamental basis using Möbius inversion.
+            """
+            F = self._algebra.F()
+
+            return F.sum_of_terms(
+                (S, self.base_ring()(mu))
+                for S, mu in _tableau_mobius_values(T).items()
+            )
+
+        def _to_F(self, x):
+            r"""
+            Convert an arbitrary monomial-basis element to F coordinates.
+            """
+            F = self._algebra.F()
+
+            return F.sum(
+                c * self._M_to_F_on_basis(T)
+                for T, c in x
+            )
+
+        def _from_F(self, x):
+            r"""
+            Convert an arbitrary fundamental-basis element to M coordinates.
+            """
+            return self.sum(
+                c * self._F_to_M_on_basis(T)
+                for T, c in x
+            )
+
+        # --------------------------------------------------------------
+        # Hopf operations transported through the fundamental basis
+        # --------------------------------------------------------------
+
+        def product_on_basis(self, T, U):
+            F = self._algebra.F()
+
+            product = (
+                F(self._M_to_F_on_basis(T))
+                * F(self._M_to_F_on_basis(U))
+            )
+
+            return self._from_F(product)
+
+        def product_on_basis(self, T, U):
+            product = (
+                self._M_to_F_on_basis(T)
+                * self._M_to_F_on_basis(U)
+            )
+            return self._from_F(product)
+
+        def coproduct_on_basis(self, T):
+            F = self._algebra.F()
+
+            delta = F(self._M_to_F_on_basis(T)).coproduct()
+
+            return self.tensor_square().sum_of_terms(
+                (
+                    (S, U),
+                    self.base_ring()(c)
+                )
+                for (S, U), c in delta
+            )
+
+        def to_fundamental(self, x=None):
+            """
+            Convert a monomial-basis element to the fundamental basis.
+
+            If x is None, convert self.
+            """
+            if x is None:
+                x = self
+            return self._to_F(x)
+
+        def from_fundamental(self, x):
+            """
+            Convert a fundamental-basis element to the monomial basis.
+            """
+            return self._from_F(x)
+    class Element(CombinatorialFreeModule.Element):
+
+        def to_fundamental(self):
+            return self.parent()._to_F(self)
+
     F = Fundamental
+    M = Monomial
