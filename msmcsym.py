@@ -159,6 +159,12 @@ class MultisetMulticompositionFunctions(UniqueRepresentation, Parent):
                 )
             )
 
+        class Element(CombinatorialFreeModule.Element):
+
+            def coefficient(self, m):
+                K = self.parent().basis().keys()
+                m = K(m)
+                return super().coefficient(m)
     # --------------------------------------------------------
     # Monomial basis
     # --------------------------------------------------------

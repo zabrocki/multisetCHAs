@@ -324,10 +324,11 @@ class MultisetMulticomposition(ClonableList):
 
             return result
 
-        C = MultisetMulticompositions(self.size() + other.size())
+        #C = MultisetMulticompositions(self.size() + other.size())
+        MM = MultisetMulticompositions()
 
         return {
-            C([list(B) for B in S]): 1
+            MM([list(B) for B in S]): 1
             for S in recurse(0, 0)
         }
 
@@ -376,6 +377,22 @@ class MultisetMulticompositions_all(UniqueRepresentation, Parent):
             if x.parent() is self:
                 return x
             x = [list(B) for B in x]
+
+        return self.element_class(self, x)
+
+    def _coerce_map_from_(self, R):
+        """
+        Allow coercion from finite-degree multiset multicompositions.
+        """
+        return isinstance(R, MultisetMulticompositions_n)
+
+
+    def _element_constructor_(self, x):
+        """
+        Construct an element with this parent.
+        """
+        if isinstance(x, MultisetMulticomposition):
+            return self.element_class(self, list(x))
 
         return self.element_class(self, x)
 

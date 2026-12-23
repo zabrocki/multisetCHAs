@@ -639,11 +639,3 @@ class MultisetMultipartitions_n(MultisetMultipartitions):
         """
         from sage.misc.prandom import choice
         return choice(self.list())
-
-# this version has a the changed product and coproduct
-# M[[[1],[1]]]*M[[[1]]]
-# m{{1}, {1}, {2}} + m{{1}, {1, 2}}
-#instead of 2*m{{1}, {1, 2}}
-# M[[[1],[1]]].coproduct()
-# m{} # m{{1}, {1}} + m{{1}} # m{{1}} + m{{1}, {1}} # m{}
-#instead of 2*m{{1}} # m{{1}}

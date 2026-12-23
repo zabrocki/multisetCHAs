@@ -272,11 +272,28 @@ class MultisetTableauxFunctions(UniqueRepresentation, Parent):
                     + self.monomial(MT([[[1]]]))
                     + 2 * self.monomial(MT([[[1]], [[2]]])))
 
+        class Element(CombinatorialFreeModule.Element):
+
+            def coefficient(self, m):
+                K = self.parent().basis().keys()
+                m = K(m)
+                return super().coefficient(m)
+
     class Fundamental(Basis):
 
         _prefix = "F"
         _basis_name = "Fundamental"
         # ---- RSK fibers and basis changes -----------------------------
+
+        def _coerce_map_from_(self, R):
+            if R is self._algebra.M():
+                return True
+            return super()._coerce_map_from_(R)
+
+        def _element_constructor_(self, x):
+            if hasattr(x, 'parent') and x.parent() is self._algebra.M():
+                return self._algebra.M()._to_F(x)
+            return super()._element_constructor_(x)
 
         def _fiber(self, T):
             """All Gamma of degree T.size() with insertion tableau T."""
@@ -341,14 +358,35 @@ class MultisetTableauxFunctions(UniqueRepresentation, Parent):
             # assertion fails if `MCSym_elt` is not in the subspace spanned
             # by the F_T
             Q = self._algebra._ambient.Q()
+            MM = MultisetMulticompositions()
             elt = Q(MCSym_elt)
             out = self.zero()
             while elt:
                 (pi, c) = elt.leading_item()
                 T = pi.RSK()[0]
-                assert(all(c==elt.coefficient(ga) for ga in self._fiber(T)))
+                assert(all(c==elt.coefficient(MM(ga)) for ga in self._fiber(T)))
                 elt -= Q.sum_of_terms((ga,c) for ga in self._fiber(T))
                 out += c*self(T)
+            return out
+
+        def _MCSym_elt_to_F(self, MCSym_elt):
+            Q = self._algebra._ambient.Q()
+            elt = Q(MCSym_elt)
+            out = self.zero()
+
+            MM = elt.parent().basis().keys()
+
+            while elt:
+                (pi, c) = elt.leading_item()
+                T = pi.RSK()[0]
+                print(" tab = ",T, " c = ", c)
+                fiber = [MM(ga) for ga in self._fiber(T)]
+                print([(ga, elt.coefficient(ga)) for ga in fiber])
+                assert all(c == elt.coefficient(ga) for ga in fiber)
+
+                elt -= Q.sum_of_terms((ga, c) for ga in fiber)
+                out += c * self(T)
+
             return out
 
         # ---- Hopf operations inherited from the ambient M basis -------
@@ -440,6 +478,16 @@ class MultisetTableauxFunctions(UniqueRepresentation, Parent):
         _prefix = "M"
         _basis_name = "Monomial"
 
+        def _coerce_map_from_(self, R):
+            if R is self._algebra.F():
+                return True
+            return super()._coerce_map_from_(R)
+
+        def _element_constructor_(self, x):
+            if hasattr(x, 'parent') and x.parent() is self._algebra.F():
+                return self._from_F(x)
+            return super()._element_constructor_(x)
+
         def _F_to_M_on_basis(self, T):
             r"""
             Convert F[T] to the monomial basis.
@@ -529,10 +577,11 @@ class MultisetTableauxFunctions(UniqueRepresentation, Parent):
             Convert a fundamental-basis element to the monomial basis.
             """
             return self._from_F(x)
-    class Element(CombinatorialFreeModule.Element):
 
-        def to_fundamental(self):
-            return self.parent()._to_F(self)
+        class Element(CombinatorialFreeModule.Element):
+
+            def to_fundamental(self):
+                return self.parent()._to_F(self)
 
     F = Fundamental
     M = Monomial

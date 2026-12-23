@@ -149,6 +149,13 @@ class MultisetMultipartitionFunctions(UniqueRepresentation, Parent):
                 )
             )
 
+        class Element(CombinatorialFreeModule.Element):
+
+            def coefficient(self, m):
+                K = self.parent().basis().keys()
+                m = K(m)
+                return super().coefficient(m)
+
     # --------------------------------------------------------
     # Monomial basis
     # --------------------------------------------------------
@@ -259,7 +266,6 @@ class MultisetMultipartitionFunctions(UniqueRepresentation, Parent):
 
     # Alias for the monomial basis
     M = Monomial
-
 
     # --------------------------------------------------------
     # Q basis
